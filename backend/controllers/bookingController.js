@@ -7,14 +7,16 @@ import crypto from "crypto";
 import nodemailer from "nodemailer";
 import { checkAvailability } from "./cartController.js";
 
-// Initialize Razorpay only if keys are configured
-const razorpay =
-  process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
-    ? new Razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET,
-      })
-    : null;
+// Initialize Razorpay lazily so dotenv can load first
+const getRazorpayInstance = () => {
+  if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+    return new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET,
+    });
+  }
+  return null;
+};
 
 // Setup Nodemailer for emails
 const transporter = nodemailer.createTransport({
@@ -53,6 +55,7 @@ export const createBooking = async (req, res) => {
       quantity = 1,
       deliveryAddress,
       notes,
+      paymentMethod = "pay_later",
     } = req.body;
 
     if (!clothId || !size || !startDate || !endDate) {
@@ -117,19 +120,73 @@ export const createBooking = async (req, res) => {
     );
     const totalPrice = cloth.pricePerDay * rentalDays * parsedQty;
 
+    const bookingItems = [
+      {
+        clothId: cloth._id,
+        size,
+        startDate: start,
+        endDate: end,
+        quantity: parsedQty,
+        pricePerDay: cloth.pricePerDay,
+        totalPrice,
+      },
+    ];
+
+    if (paymentMethod === "razorpay") {
+      const razorpayInstance = getRazorpayInstance();
+      if (!razorpayInstance) {
+        return res.status(503).json({
+          success: false,
+          message: "Razorpay is not configured on server",
+        });
+      }
+
+      const razorpayOrder = await razorpayInstance.orders.create({
+        amount: Math.round(totalPrice * 100),
+        currency: "INR",
+        receipt: `rcpt_${Date.now()}`,
+        notes: {
+          userId,
+          clothId,
+        },
+      });
+
+      const booking = new Booking({
+        userId,
+        items: bookingItems,
+        totalPrice,
+        status: "pending",
+        paymentStatus: "pending",
+        deliveryAddress,
+        notes,
+      });
+      await booking.save();
+
+      await Payment.create({
+        userId,
+        bookingId: booking._id,
+        amount: totalPrice,
+        razorpayOrderId: razorpayOrder.id,
+        paymentStatus: "pending",
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Order created. Proceed to payment.",
+        booking: {
+          id: booking._id,
+          razorpayOrderId: razorpayOrder.id,
+          totalPrice,
+          items: bookingItems,
+        },
+        razorpayKey: process.env.RAZORPAY_KEY_ID,
+      });
+    }
+
+    // Pay-later flow
     const booking = await Booking.create({
       userId,
-      items: [
-        {
-          clothId: cloth._id,
-          size,
-          startDate: start,
-          endDate: end,
-          quantity: parsedQty,
-          pricePerDay: cloth.pricePerDay,
-          totalPrice,
-        },
-      ],
+      items: bookingItems,
       totalPrice,
       status: "confirmed",
       paymentStatus: "pending",
@@ -231,16 +288,17 @@ export const checkoutCart = async (req, res) => {
     }));
 
     if (paymentMethod === "razorpay") {
-      if (!razorpay) {
+      const razorpayInstance = getRazorpayInstance();
+      if (!razorpayInstance) {
         return res.status(503).json({
           success: false,
           message: "Razorpay is not configured on server",
         });
       }
-      const razorpayOrder = await razorpay.orders.create({
+      const razorpayOrder = await razorpayInstance.orders.create({
         amount: Math.round(totalPrice * 100),
         currency: "INR",
-        receipt: `receipt_${userId}_${Date.now()}`,
+        receipt: `rcpt_${Date.now()}`,
         notes: {
           userId,
           cartItems: cart.items.length,

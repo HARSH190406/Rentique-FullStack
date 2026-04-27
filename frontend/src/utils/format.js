@@ -10,3 +10,9 @@ export const dayDiff = (startDate, endDate) => {
 
 export const formatDate = (date) =>
   new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+export const resolveImage = (url) => {
+  if (!url) return "";
+  if (url.startsWith("http") || url.startsWith("data:") || url.startsWith("/")) return url;
+  return `/${url}`;
+};

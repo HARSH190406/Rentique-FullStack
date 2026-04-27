@@ -12,7 +12,7 @@ const generateToken = (userId, role) => {
 // ============= REGISTER =============
 export const register = async (req, res) => {
   try {
-    const { name, email, password, confirmPassword } = req.body;
+    const { name, email, password, confirmPassword, phone } = req.body;
     const trimmedName = name?.trim();
     const normalizedEmail = email?.trim().toLowerCase();
 
@@ -35,7 +35,6 @@ export const register = async (req, res) => {
         message: "Password must be at least 6 characters",
       });
     }
-
     if (password !== confirmPassword) {
       return res.status(400).json({
         success: false,
@@ -56,11 +55,12 @@ export const register = async (req, res) => {
     const salt = await bcryptjs.genSalt(10);
     const hashedPassword = await bcryptjs.hash(password, salt);
 
-    // Create user
+    // Create user (include phone if provided)
     const user = new User({
       name: trimmedName,
       email: normalizedEmail,
       password: hashedPassword,
+      ...(phone?.trim() && { phone: phone.trim() }),
     });
 
     await user.save();
@@ -76,6 +76,7 @@ export const register = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        phone: user.phone,
         role: user.role,
       },
     });
@@ -145,6 +146,7 @@ export const login = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        phone: user.phone,
         role: user.role,
       },
     });
@@ -194,8 +196,6 @@ export const getCurrentUser = async (req, res) => {
 // ============= LOGOUT =============
 export const logout = async (req, res) => {
   try {
-    // JWT tokens are stateless, so logout is handled on client side
-    // We just return a success message
     res.status(200).json({
       success: true,
       message: "Logged out successfully",

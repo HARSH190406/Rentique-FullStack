@@ -67,9 +67,9 @@ function ProductsPage() {
         transition={{ duration: 0.5 }}
         className="mb-8"
       >
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-luxury-400">Discover</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-500">Discover</p>
         <h1 className="section-heading mt-2">
-          Explore <span className="gradient-text">Collection</span>
+          Explore <span className="text-brand-500 font-bold">Collection</span>
         </h1>
         <p className="section-subheading">
           Filter by category, gender, size, and price to find your perfect rental.
@@ -95,8 +95,8 @@ function ProductsPage() {
         />
       ) : (
         <>
-          <p className="mb-6 text-sm text-white/30">
-            Showing <span className="font-semibold text-white/60">{clothes.length}</span> results
+          <p className="mb-6 text-sm text-brand-700">
+            Showing <span className="font-semibold text-brand-900">{clothes.length}</span> results
           </p>
           <motion.div
             initial="hidden"

@@ -86,7 +86,7 @@ function HomePage() {
   }, []);
 
   return (
-    <div className="space-y-0">
+    <div className="space-y-0 bg-brand-50">
       {/* ═══════ HERO ═══════ */}
       <section className="relative flex min-h-[92vh] items-center overflow-hidden">
         {/* Background Image */}
@@ -94,10 +94,10 @@ function HomePage() {
           <img
             src={HERO_BG}
             alt="Fashion background"
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover opacity-90"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#030014] via-[#030014]/85 to-[#030014]/40" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#030014] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-brand-50 via-brand-50/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-brand-50 via-transparent to-transparent" />
         </div>
 
         {/* Content */}
@@ -118,28 +118,28 @@ function HomePage() {
             <motion.h1
               variants={fadeUp}
               custom={1}
-              className="font-display text-5xl font-bold leading-[1.1] tracking-tight text-white sm:text-6xl lg:text-7xl"
+              className="font-display text-5xl font-bold leading-[1.1] tracking-tight text-brand-900 sm:text-6xl lg:text-7xl"
             >
               Wear luxury,
               <br />
-              <span className="gradient-text">own the moment.</span>
+              <span className="apple-text text-brand-500">own the moment.</span>
             </motion.h1>
 
             <motion.p
               variants={fadeUp}
               custom={2}
-              className="mt-6 max-w-lg text-lg leading-relaxed text-white/50"
+              className="mt-6 max-w-lg text-lg leading-relaxed text-brand-700"
             >
               Rent stunning designer outfits for weddings, parties, and celebrations.
               Look extraordinary without the extraordinary price tag.
             </motion.p>
 
             <motion.div variants={fadeUp} custom={3} className="mt-10 flex flex-wrap gap-4">
-              <Link to="/explore" className="btn-gradient-lg group">
+              <Link to="/explore" className="btn-primary-lg group">
                 Browse Collection
                 <HiArrowRight className="ml-2 transition-transform group-hover:translate-x-1" />
               </Link>
-              <Link to="/signup" className="btn-outline-luxury !py-4 !px-8 !text-base">
+              <Link to="/signup" className="btn-outline !py-4 !px-8 !text-base bg-white">
                 Start Renting
               </Link>
             </motion.div>
@@ -152,8 +152,8 @@ function HomePage() {
                 ["4.9★", "Avg Rating"],
               ].map(([value, label]) => (
                 <div key={label}>
-                  <p className="text-2xl font-bold text-white">{value}</p>
-                  <p className="mt-1 text-xs text-white/30">{label}</p>
+                  <p className="text-2xl font-bold text-brand-900">{value}</p>
+                  <p className="mt-1 text-xs text-brand-700 uppercase tracking-wider font-semibold">{label}</p>
                 </div>
               ))}
             </motion.div>
@@ -162,20 +162,20 @@ function HomePage() {
       </section>
 
       {/* ═══════ IMAGE TICKER ═══════ */}
-      <section className="relative overflow-hidden border-y border-white/[0.04] bg-[#020010] py-8">
+      <section className="relative overflow-hidden border-y border-brand-200 bg-brand-100 py-8">
         <div className="ticker-wrapper">
           <div className="ticker-track">
             {[...TICKER_IMAGES, ...TICKER_IMAGES].map((img, i) => (
               <div
                 key={i}
-                className="group relative mx-2 h-48 w-36 flex-shrink-0 overflow-hidden rounded-2xl sm:h-56 sm:w-44"
+                className="group relative mx-2 h-48 w-36 flex-shrink-0 overflow-hidden rounded-2xl sm:h-56 sm:w-44 shadow-sm"
               >
                 <img
                   src={img.src}
                   alt={img.label}
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
                 <p className="absolute bottom-3 left-3 text-xs font-medium text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                   {img.label}
                 </p>
@@ -194,11 +194,11 @@ function HomePage() {
           variants={stagger}
           className="text-center"
         >
-          <motion.p variants={fadeUp} className="text-sm font-semibold uppercase tracking-[0.2em] text-luxury-400">
+          <motion.p variants={fadeUp} className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-500">
             Categories
           </motion.p>
           <motion.h2 variants={fadeUp} className="section-heading mt-3">
-            Find Your <span className="gradient-text">Style</span>
+            Find Your <span className="apple-text text-brand-500">Style</span>
           </motion.h2>
           <motion.p variants={fadeUp} className="section-subheading mx-auto">
             From grand weddings to casual brunches — we have the perfect outfit for every occasion.
@@ -216,18 +216,18 @@ function HomePage() {
             <motion.div key={cat.slug} variants={fadeUp} custom={i}>
               <Link
                 to={`/explore?category=${cat.slug}`}
-                className="group relative block h-72 overflow-hidden rounded-2xl sm:h-80"
+                className="group relative block h-72 overflow-hidden rounded-2xl sm:h-80 shadow-md"
               >
                 <img
                   src={cat.image}
                   alt={cat.name}
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="absolute inset-0 border border-white/[0.06] rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-luxury-500/5" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                <div className="absolute inset-0 border border-white/20 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 <div className="absolute bottom-0 left-0 right-0 p-5">
                   <h3 className="text-lg font-bold text-white">{cat.name}</h3>
-                  <p className="mt-1 text-xs text-white/50">{cat.desc}</p>
+                  <p className="mt-1 text-xs text-brand-100">{cat.desc}</p>
                 </div>
               </Link>
             </motion.div>
@@ -236,88 +236,92 @@ function HomePage() {
       </section>
 
       {/* ═══════ FEATURED PRODUCTS ═══════ */}
-      <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8">
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-100px" }}
-          variants={stagger}
-          className="flex flex-col items-center justify-between gap-4 sm:flex-row"
-        >
-          <div>
-            <motion.p variants={fadeUp} className="text-sm font-semibold uppercase tracking-[0.2em] text-luxury-400">
-              Trending Now
-            </motion.p>
-            <motion.h2 variants={fadeUp} className="section-heading mt-3">
-              Featured <span className="gradient-text">Collection</span>
-            </motion.h2>
-          </div>
-          <motion.div variants={fadeUp}>
-            <Link to="/explore" className="btn-outline-luxury group">
-              View All
-              <HiArrowRight className="ml-2 transition-transform group-hover:translate-x-1" />
-            </Link>
+      <section className="bg-white py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-100px" }}
+            variants={stagger}
+            className="flex flex-col items-center justify-between gap-4 sm:flex-row"
+          >
+            <div>
+              <motion.p variants={fadeUp} className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-500">
+                Trending Now
+              </motion.p>
+              <motion.h2 variants={fadeUp} className="section-heading mt-3">
+                Featured <span className="apple-text text-brand-500">Collection</span>
+              </motion.h2>
+            </div>
+            <motion.div variants={fadeUp}>
+              <Link to="/explore" className="btn-outline group bg-brand-50">
+                View All
+                <HiArrowRight className="ml-2 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </motion.div>
           </motion.div>
-        </motion.div>
 
-        {loadingFeatured ? (
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="glass-card animate-pulse p-4">
-                <div className="h-64 rounded-xl bg-white/[0.04]" />
-                <div className="mt-4 h-4 w-3/4 rounded bg-white/[0.04]" />
-                <div className="mt-2 h-3 w-full rounded bg-white/[0.03]" />
-                <div className="mt-4 h-10 rounded-xl bg-white/[0.04]" />
-              </div>
-            ))}
-          </div>
-        ) : featured.length > 0 ? (
+          {loadingFeatured ? (
+            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="glass-card animate-pulse p-4">
+                  <div className="h-64 rounded-xl bg-brand-100" />
+                  <div className="mt-4 h-4 w-3/4 rounded bg-brand-200" />
+                  <div className="mt-2 h-3 w-full rounded bg-brand-100" />
+                  <div className="mt-4 h-10 rounded-xl bg-brand-200" />
+                </div>
+              ))}
+            </div>
+          ) : featured.length > 0 ? (
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              variants={stagger}
+              className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              {featured.slice(0, 8).map((cloth, i) => (
+                <motion.div key={cloth._id} variants={fadeUp} custom={i}>
+                  <ProductCard cloth={cloth} />
+                </motion.div>
+              ))}
+            </motion.div>
+          ) : (
+            <div className="mt-12 glass-card p-16 text-center">
+              <p className="text-brand-700">No products available yet. Add some from the admin panel!</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ═══════ CTA SECTION ═══════ */}
+      <section className="bg-white px-4 pb-24 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">
           <motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
-            variants={stagger}
-            className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            variants={fadeUp}
+            className="relative overflow-hidden rounded-3xl"
           >
-            {featured.slice(0, 8).map((cloth, i) => (
-              <motion.div key={cloth._id} variants={fadeUp} custom={i}>
-                <ProductCard cloth={cloth} />
-              </motion.div>
-            ))}
-          </motion.div>
-        ) : (
-          <div className="mt-12 glass-card p-16 text-center">
-            <p className="text-white/40">No products available yet. Add some from the admin panel!</p>
-          </div>
-        )}
-      </section>
+            <div className="absolute inset-0 bg-brand-100" />
+            <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-brand-200 blur-[80px]" />
+            <div className="absolute bottom-0 left-0 h-48 w-48 rounded-full bg-brand-300 blur-[80px] opacity-50" />
 
-      {/* ═══════ CTA SECTION ═══════ */}
-      <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8">
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          variants={fadeUp}
-          className="relative overflow-hidden rounded-3xl"
-        >
-          <div className="absolute inset-0 bg-gradient-to-br from-luxury-900 via-luxury-800 to-[#030014]" />
-          <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-luxury-500/20 blur-[120px]" />
-          <div className="absolute bottom-0 left-0 h-48 w-48 rounded-full bg-cyan-500/10 blur-[100px]" />
-
-          <div className="relative px-8 py-16 text-center sm:px-16 sm:py-24">
-            <h2 className="font-display text-3xl font-bold text-white sm:text-4xl">
-              Ready to redefine your <span className="gradient-text">wardrobe</span>?
-            </h2>
-            <p className="mx-auto mt-4 max-w-md text-white/40">
-              Join thousands of fashion enthusiasts who rent premium designer outfits for every occasion.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Link to="/explore" className="btn-gradient-lg">Start Browsing</Link>
-              <Link to="/signup" className="btn-white">Create Free Account</Link>
+            <div className="relative px-8 py-16 text-center sm:px-16 sm:py-24 border border-brand-200 rounded-3xl">
+              <h2 className="font-display text-3xl font-bold text-brand-900 sm:text-4xl">
+                Ready to redefine your <span className="apple-text text-brand-500">wardrobe</span>?
+              </h2>
+              <p className="mx-auto mt-4 max-w-md text-brand-700">
+                Join thousands of fashion enthusiasts who rent premium designer outfits for every occasion.
+              </p>
+              <div className="mt-8 flex flex-wrap justify-center gap-4">
+                <Link to="/explore" className="btn-primary-lg">Start Browsing</Link>
+                <Link to="/signup" className="btn-outline bg-white">Create Free Account</Link>
+              </div>
             </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        </div>
       </section>
     </div>
   );

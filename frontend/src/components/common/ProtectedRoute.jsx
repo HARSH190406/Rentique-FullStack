@@ -9,8 +9,8 @@ function ProtectedRoute({ children, adminOnly = false }) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-luxury-500 border-t-transparent" />
-          <p className="mt-4 text-sm text-white/40">Checking session...</p>
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          <p className="mt-4 text-sm text-brand-500">Checking session...</p>
         </div>
       </div>
     );

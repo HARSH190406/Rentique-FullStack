@@ -1,277 +1,413 @@
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useState, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
 import api from "../api/client";
-import { formatCurrency, formatDate } from "../utils/format";
-import { HiPlus, HiTrash, HiCheckCircle, HiUsers, HiShoppingBag, HiCurrencyRupee, HiCollection } from "react-icons/hi";
+import { formatCurrency, formatDate, resolveImage } from "../utils/format";
+import {
+  HiPlus, HiTrash, HiPencil, HiCheckCircle, HiX, HiUsers,
+  HiShoppingBag, HiCurrencyRupee, HiCollection, HiSearch,
+  HiChartBar, HiRefresh, HiBan, HiCheck,
+} from "react-icons/hi";
 
-const blankCloth = {
-  title: "",
-  description: "",
-  category: "wedding",
-  gender: "unisex",
-  pricePerDay: "",
-  imageUrl: "",
-  sizesJson: '[{"size":"M","stock":3}]',
+const TABS = ["Overview", "Inventory", "Bookings", "Users"];
+
+const STATUS_COLORS = {
+  pending: "bg-yellow-50 text-yellow-700 border-yellow-200",
+  confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  returned: "bg-blue-50 text-blue-700 border-blue-200",
+  cancelled: "bg-red-50 text-red-700 border-red-200",
 };
 
-const statusColors = {
-  pending: "bg-yellow-500/15 text-yellow-300",
-  confirmed: "bg-emerald-500/15 text-emerald-300",
-  returned: "bg-blue-500/15 text-blue-300",
-  cancelled: "bg-red-500/15 text-red-300",
+const BLANK = {
+  title: "", description: "", category: "wedding", gender: "unisex",
+  pricePerDay: "", imageUrl: "", brand: "", color: "", material: "",
+  sizesJson: '[{"size":"S","stock":3},{"size":"M","stock":5},{"size":"L","stock":4}]',
 };
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.5 } },
-};
-
-function AdminDashboardPage() {
+export default function AdminDashboardPage() {
+  const [tab, setTab] = useState("Overview");
   const [stats, setStats] = useState(null);
   const [clothes, setClothes] = useState([]);
   const [bookings, setBookings] = useState([]);
-  const [form, setForm] = useState(blankCloth);
-  const [creating, setCreating] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(BLANK);
+  const [editId, setEditId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [clothSearch, setClothSearch] = useState("");
+  const [bookingFilter, setBookingFilter] = useState("all");
+  const [userSearch, setUserSearch] = useState("");
 
-  const loadData = async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const [statsRes, clothesRes, bookingsRes] = await Promise.all([
+      const [sRes, cRes, bRes, uRes] = await Promise.all([
         api.get("/admin/stats"),
-        api.get("/clothes"),
+        api.get("/clothes?limit=100"),
         api.get("/bookings/admin/all"),
+        api.get("/users?limit=100"),
       ]);
-      setStats(statsRes.data.stats);
-      setClothes(clothesRes.data.clothes || []);
-      setBookings(bookingsRes.data.bookings || []);
-    } catch {
-      toast.error("Failed to load admin data");
-    }
-  };
-
-  useEffect(() => {
-    loadData();
+      setStats(sRes.data.stats);
+      setClothes(cRes.data.clothes || []);
+      setBookings(bRes.data.bookings || []);
+      setUsers(uRes.data.users || []);
+    } catch { toast.error("Failed to load admin data"); }
+    finally { setLoading(false); }
   }, []);
 
-  const createCloth = async (e) => {
+  useEffect(() => { load(); }, [load]);
+
+  // ─── Cloth CRUD ───
+  const openCreate = () => { setForm(BLANK); setEditId(null); setShowForm(true); };
+  const openEdit = (c) => {
+    setForm({ title: c.title, description: c.description, category: c.category, gender: c.gender, pricePerDay: c.pricePerDay, imageUrl: c.imageUrl, brand: c.brand || "", color: c.color || "", material: c.material || "", sizesJson: JSON.stringify(c.sizes) });
+    setEditId(c._id); setShowForm(true);
+  };
+  const saveCloth = async (e) => {
     e.preventDefault();
     try {
-      setCreating(true);
-      await api.post("/clothes", {
-        title: form.title,
-        description: form.description,
-        category: form.category,
-        gender: form.gender,
-        pricePerDay: Number(form.pricePerDay),
-        imageUrl: form.imageUrl,
-        sizes: JSON.parse(form.sizesJson),
-      });
-      toast.success("Cloth item created");
-      setForm(blankCloth);
-      loadData();
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Could not create cloth");
-    } finally {
-      setCreating(false);
-    }
+      setSaving(true);
+      let sizes;
+      try { sizes = JSON.parse(form.sizesJson); } catch { toast.error("Invalid sizes JSON"); return; }
+      const payload = { ...form, pricePerDay: Number(form.pricePerDay), sizes };
+      if (editId) { await api.put(`/clothes/${editId}`, payload); toast.success("Item updated"); }
+      else { await api.post("/clothes", payload); toast.success("Item created"); }
+      setShowForm(false); setEditId(null); setForm(BLANK); load();
+    } catch (err) { toast.error(err.response?.data?.message || "Save failed"); }
+    finally { setSaving(false); }
+  };
+  const deleteCloth = async (id) => {
+    if (!window.confirm("Delete this item?")) return;
+    try { await api.delete(`/clothes/${id}`); toast.success("Deleted"); load(); }
+    catch { toast.error("Delete failed"); }
   };
 
-  const deleteCloth = async (clothId) => {
-    try {
-      await api.delete(`/clothes/${clothId}`);
-      toast.success("Cloth item deleted");
-      loadData();
-    } catch {
-      toast.error("Delete failed");
-    }
+  // ─── Booking actions ───
+  const updateStatus = async (id, status) => {
+    try { await api.put(`/bookings/${id}/status`, { status }); toast.success(`Booking ${status}`); load(); }
+    catch { toast.error("Update failed"); }
   };
 
-  const markReturned = async (bookingId) => {
-    try {
-      await api.put(`/bookings/${bookingId}/status`, { status: "returned" });
-      toast.success("Booking marked as returned");
-      loadData();
-    } catch {
-      toast.error("Status update failed");
-    }
+  // ─── User actions ───
+  const toggleUser = async (id) => {
+    try { const r = await api.put(`/users/${id}/toggle`); toast.success(r.data.message); load(); }
+    catch { toast.error("Failed"); }
   };
+
+  // ─── Filtered lists ───
+  const filteredClothes = clothes.filter(c =>
+    c.title.toLowerCase().includes(clothSearch.toLowerCase()) ||
+    c.category.toLowerCase().includes(clothSearch.toLowerCase())
+  );
+  const filteredBookings = bookings.filter(b => bookingFilter === "all" || b.status === bookingFilter);
+  const filteredUsers = users.filter(u =>
+    u.name?.toLowerCase().includes(userSearch.toLowerCase()) ||
+    u.email?.toLowerCase().includes(userSearch.toLowerCase())
+  );
 
   const statCards = [
-    { label: "Total Users", value: stats?.totalUsers || 0, icon: HiUsers, color: "from-blue-500/20 to-blue-600/5" },
-    { label: "Total Bookings", value: stats?.totalBookings || 0, icon: HiShoppingBag, color: "from-purple-500/20 to-purple-600/5" },
-    { label: "Revenue", value: formatCurrency(stats?.totalRevenue || 0), icon: HiCurrencyRupee, color: "from-emerald-500/20 to-emerald-600/5" },
-    { label: "Active Clothes", value: stats?.totalClothes || 0, icon: HiCollection, color: "from-amber-500/20 to-amber-600/5" },
+    { label: "Total Users", value: stats?.totalUsers ?? "–", icon: HiUsers, bg: "bg-blue-50", color: "text-blue-500" },
+    { label: "Total Bookings", value: stats?.totalBookings ?? "–", icon: HiShoppingBag, bg: "bg-purple-50", color: "text-purple-500" },
+    { label: "Revenue", value: formatCurrency(stats?.totalRevenue ?? 0), icon: HiCurrencyRupee, bg: "bg-emerald-50", color: "text-emerald-500" },
+    { label: "Active Clothes", value: stats?.totalClothes ?? "–", icon: HiCollection, bg: "bg-amber-50", color: "text-amber-500" },
   ];
 
   return (
-    <section className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-luxury-400">Management</p>
-        <h1 className="section-heading mt-2">Admin <span className="gradient-text">Dashboard</span></h1>
-      </motion.div>
+    <section className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-500">Management</p>
+          <h1 className="section-heading mt-1">Admin <span className="text-brand-500 font-bold">Dashboard</span></h1>
+        </div>
+        <button onClick={load} className="flex items-center gap-2 rounded-xl border border-brand-200 bg-white px-4 py-2 text-sm text-brand-700 transition hover:bg-brand-50 shadow-sm">
+          <HiRefresh size={16} /> Refresh
+        </button>
+      </div>
 
-      {/* Stats Grid */}
-      {stats && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {statCards.map(({ label, value, icon: Icon, color }, i) => (
-            <motion.div
-              key={label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
-              className="glass-card p-5"
-            >
-              <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${color}`}>
-                <Icon size={20} className="text-white/70" />
-              </div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-white/30">{label}</p>
-              <p className="mt-1 text-2xl font-bold text-white">{value}</p>
-            </motion.div>
-          ))}
+      {/* Tabs */}
+      <div className="flex gap-1 rounded-2xl border border-brand-200 bg-brand-50 p-1">
+        {TABS.map(t => (
+          <button key={t} onClick={() => setTab(t)}
+            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all ${tab === t ? "bg-white text-brand-900 shadow-sm border border-brand-200" : "text-brand-700 hover:text-brand-900"}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {loading && (
+        <div className="flex h-48 items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        {/* Add New Cloth Form */}
-        <motion.form
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-          className="glass-card space-y-4 p-6"
-          onSubmit={createCloth}
-        >
-          <h2 className="font-display text-xl font-bold text-white">Add New Cloth</h2>
+      {!loading && (
+        <AnimatePresence mode="wait">
+          <motion.div key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
 
-          <input className="input-luxury" placeholder="Title" value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} required />
-
-          <textarea className="input-luxury min-h-[80px] resize-none" placeholder="Description" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} required />
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-white/30">Category</label>
-              <select className="input-luxury" value={form.category} onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}>
-                <option value="wedding" className="bg-dark-900">Wedding</option>
-                <option value="party" className="bg-dark-900">Party</option>
-                <option value="casual" className="bg-dark-900">Casual</option>
-                <option value="formal" className="bg-dark-900">Formal</option>
-                <option value="traditional" className="bg-dark-900">Traditional</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-white/30">Gender</label>
-              <select className="input-luxury" value={form.gender} onChange={(e) => setForm((p) => ({ ...p, gender: e.target.value }))}>
-                <option value="men" className="bg-dark-900">Men</option>
-                <option value="women" className="bg-dark-900">Women</option>
-                <option value="unisex" className="bg-dark-900">Unisex</option>
-              </select>
-            </div>
-          </div>
-
-          <input className="input-luxury" type="number" placeholder="Price per day (₹)" value={form.pricePerDay} onChange={(e) => setForm((p) => ({ ...p, pricePerDay: e.target.value }))} required />
-
-          <input className="input-luxury" placeholder="Image URL" value={form.imageUrl} onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))} required />
-
-          <textarea className="input-luxury min-h-[60px] resize-none font-mono text-xs" placeholder='Sizes JSON e.g. [{"size":"M","stock":3}]' value={form.sizesJson} onChange={(e) => setForm((p) => ({ ...p, sizesJson: e.target.value }))} required />
-
-          <button className="btn-gradient w-full justify-center" type="submit" disabled={creating}>
-            {creating ? (
-              <span className="flex items-center gap-2">
-                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
-                Creating...
-              </span>
-            ) : (
-              <span className="flex items-center gap-2"><HiPlus size={18} /> Create Cloth</span>
-            )}
-          </button>
-        </motion.form>
-
-        {/* Manage Inventory */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.3 }}
-          className="glass-card p-6"
-        >
-          <h2 className="mb-4 font-display text-xl font-bold text-white">Manage Inventory</h2>
-          <div className="max-h-[500px] space-y-2 overflow-auto pr-2">
-            {clothes.length === 0 ? (
-              <p className="py-8 text-center text-sm text-white/30">No items in inventory yet.</p>
-            ) : (
-              clothes.map((cloth) => (
-                <article
-                  key={cloth._id}
-                  className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 transition hover:border-white/[0.1] hover:bg-white/[0.04]"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img src={cloth.imageUrl} alt={cloth.title} className="h-12 w-12 flex-shrink-0 rounded-lg object-cover" />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-white truncate">{cloth.title}</p>
-                      <p className="text-xs text-white/30">
-                        {formatCurrency(cloth.pricePerDay)}/day · {cloth.category}
-                        {cloth.gender ? ` · ${cloth.gender}` : ""}
-                      </p>
+            {/* ─── OVERVIEW ─── */}
+            {tab === "Overview" && (
+              <div className="space-y-6">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {statCards.map(({ label, value, icon: Icon, bg, color }) => (
+                    <div key={label} className="glass-card bg-white p-5 border border-brand-200 shadow-sm">
+                      <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${bg}`}>
+                        <Icon size={20} className={color} />
+                      </div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-brand-500">{label}</p>
+                      <p className="mt-1 text-2xl font-bold text-brand-900">{value}</p>
                     </div>
-                  </div>
-                  <button
-                    className="ml-3 flex-shrink-0 rounded-lg border border-red-500/20 bg-red-500/10 p-2 text-red-400 transition hover:bg-red-500/20"
-                    type="button"
-                    onClick={() => deleteCloth(cloth._id)}
-                  >
-                    <HiTrash size={16} />
-                  </button>
-                </article>
-              ))
-            )}
-          </div>
-        </motion.div>
-      </div>
+                  ))}
+                </div>
 
-      {/* Manage Bookings */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="glass-card p-6"
-      >
-        <h2 className="mb-4 font-display text-xl font-bold text-white">Manage Bookings</h2>
-        {bookings.length === 0 ? (
-          <p className="py-8 text-center text-sm text-white/30">No bookings yet.</p>
-        ) : (
-          <div className="space-y-2">
-            {bookings.map((booking) => (
-              <article
-                key={booking._id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 transition hover:border-white/[0.1]"
-              >
-                <div>
-                  <p className="font-semibold text-white">
-                    #{booking._id.slice(-6).toUpperCase()} · {booking.userId?.name || "User"}
-                  </p>
-                  <p className="mt-1 text-xs text-white/30">
-                    {booking.items.length} item(s) · {formatCurrency(booking.totalPrice)} · {formatDate(booking.createdAt)}
-                  </p>
+                <div className="glass-card bg-white p-6 border border-brand-200 shadow-sm">
+                  <h2 className="mb-4 font-display text-lg font-bold text-brand-900">Recent Bookings</h2>
+                  {bookings.slice(0, 5).map(b => (
+                    <div key={b._id} className="flex items-center justify-between border-t border-brand-200 py-3">
+                      <div>
+                        <p className="text-sm font-semibold text-brand-900">#{b._id.slice(-6).toUpperCase()} · {b.userId?.name || "User"}</p>
+                        <p className="text-xs text-brand-700">{formatDate(b.createdAt)} · {b.items?.length} item(s)</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className={`badge border ${STATUS_COLORS[b.status] || "bg-brand-50 text-brand-700"}`}>{b.status}</span>
+                        <span className="font-bold text-brand-900">{formatCurrency(b.totalPrice)}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              </div>
+            )}
+
+            {/* ─── INVENTORY ─── */}
+            {tab === "Inventory" && (
+              <div className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <span className={`badge ${statusColors[booking.status] || "bg-white/10 text-white/60"}`}>
-                    {booking.status}
-                  </span>
-                  {booking.status !== "returned" && booking.status !== "cancelled" && (
-                    <button
-                      className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/20"
-                      type="button"
-                      onClick={() => markReturned(booking._id)}
-                    >
-                      <HiCheckCircle size={14} /> Mark Returned
-                    </button>
-                  )}
+                  <div className="relative flex-1">
+                    <HiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-500" size={16} />
+                    <input className="input-apple !pl-9" placeholder="Search by title or category…" value={clothSearch} onChange={e => setClothSearch(e.target.value)} />
+                  </div>
+                  <button onClick={openCreate} className="btn-primary flex items-center gap-2 !px-5 !py-3">
+                    <HiPlus size={18} /> Add Item
+                  </button>
                 </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </motion.div>
+
+                {/* Form Modal */}
+                <AnimatePresence>
+                  {showForm && (
+                    <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+                      className="glass-card bg-white border border-brand-200 shadow-sm space-y-4 p-6">
+                      <div className="flex items-center justify-between">
+                        <h2 className="font-display text-lg font-bold text-brand-900">{editId ? "Edit Item" : "Add New Item"}</h2>
+                        <button onClick={() => setShowForm(false)} className="text-brand-500 hover:text-brand-900"><HiX size={20} /></button>
+                      </div>
+                      <form onSubmit={saveCloth} className="space-y-4">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <input className="input-apple" placeholder="Title *" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required />
+                          <input className="input-apple" placeholder="Image URL *" value={form.imageUrl} onChange={e => setForm(p => ({ ...p, imageUrl: e.target.value }))} required />
+                        </div>
+                        <textarea className="input-apple min-h-[70px] resize-none" placeholder="Description *" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} required />
+                        <div className="grid gap-3 sm:grid-cols-4">
+                          <div>
+                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-brand-700">Category</label>
+                            <select className="input-apple" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}>
+                              {["wedding","party","casual","formal","traditional"].map(c => <option key={c} value={c} className="bg-white text-brand-900">{c}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-brand-700">Gender</label>
+                            <select className="input-apple" value={form.gender} onChange={e => setForm(p => ({ ...p, gender: e.target.value }))}>
+                              {["men","women","unisex"].map(g => <option key={g} value={g} className="bg-white text-brand-900">{g}</option>)}
+                            </select>
+                          </div>
+                          <input className="input-apple" type="number" placeholder="Price/day ₹" value={form.pricePerDay} onChange={e => setForm(p => ({ ...p, pricePerDay: e.target.value }))} required />
+                          <input className="input-apple" placeholder="Brand" value={form.brand} onChange={e => setForm(p => ({ ...p, brand: e.target.value }))} />
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <input className="input-apple" placeholder="Color" value={form.color} onChange={e => setForm(p => ({ ...p, color: e.target.value }))} />
+                          <input className="input-apple" placeholder="Material" value={form.material} onChange={e => setForm(p => ({ ...p, material: e.target.value }))} />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-brand-700">Sizes JSON *</label>
+                          <textarea className="input-apple min-h-[60px] resize-none font-mono text-xs" value={form.sizesJson} onChange={e => setForm(p => ({ ...p, sizesJson: e.target.value }))} required />
+                        </div>
+                        <div className="flex gap-3">
+                          <button type="submit" disabled={saving} className="btn-primary flex-1 justify-center">
+                            {saving ? "Saving…" : editId ? "Update Item" : "Create Item"}
+                          </button>
+                          <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-brand-200 bg-white px-6 text-brand-700 hover:bg-brand-50">Cancel</button>
+                        </div>
+                      </form>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <div className="glass-card bg-white border border-brand-200 overflow-hidden p-0 shadow-sm">
+                  <div className="max-h-[600px] overflow-auto">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-brand-50 text-left border-b border-brand-200">
+                        <tr>
+                          {["Item", "Category", "Gender", "Price/Day", "Sizes", "Actions"].map(h => (
+                            <th key={h} className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-brand-700">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredClothes.map((c, i) => (
+                          <tr key={c._id} className={`border-t border-brand-100 transition hover:bg-brand-50 ${i % 2 === 0 ? "bg-white" : "bg-brand-50/50"}`}>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <img src={resolveImage(c.imageUrl)} alt={c.title} className="h-10 w-10 rounded-lg object-cover border border-brand-200" onError={e => { e.target.src = "https://via.placeholder.com/40"; }} />
+                                <span className="max-w-[180px] truncate font-medium text-brand-900">{c.title}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 capitalize text-brand-700">{c.category}</td>
+                            <td className="px-4 py-3 capitalize text-brand-700">{c.gender}</td>
+                            <td className="px-4 py-3 font-semibold text-brand-900">{formatCurrency(c.pricePerDay)}</td>
+                            <td className="px-4 py-3 text-brand-700">{c.sizes?.map(s => s.size).join(", ")}</td>
+                            <td className="px-4 py-3">
+                              <div className="flex gap-2">
+                                <button onClick={() => openEdit(c)} className="rounded-lg border border-brand-200 bg-brand-50 p-1.5 text-brand-700 hover:bg-brand-100 transition">
+                                  <HiPencil size={15} />
+                                </button>
+                                <button onClick={() => deleteCloth(c._id)} className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-500 hover:bg-red-100 transition">
+                                  <HiTrash size={15} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {filteredClothes.length === 0 && <p className="py-10 text-center text-sm text-brand-500">No items found.</p>}
+                  </div>
+                </div>
+                <p className="text-xs text-brand-500">{filteredClothes.length} item(s) shown</p>
+              </div>
+            )}
+
+            {/* ─── BOOKINGS ─── */}
+            {tab === "Bookings" && (
+              <div className="space-y-4">
+                {/* Status filter pills */}
+                <div className="flex flex-wrap gap-2">
+                  {["all", "pending", "confirmed", "returned", "cancelled"].map(s => (
+                    <button key={s} onClick={() => setBookingFilter(s)}
+                      className={`rounded-full border px-4 py-1.5 text-xs font-semibold capitalize transition ${bookingFilter === s ? "border-brand-500 bg-brand-500 text-white" : "border-brand-200 bg-white text-brand-700 hover:bg-brand-50"}`}>
+                      {s === "all" ? `All (${bookings.length})` : s}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-3">
+                  {filteredBookings.length === 0 && <div className="glass-card bg-white border border-brand-200 py-12 text-center text-sm text-brand-500">No bookings found.</div>}
+                  {filteredBookings.map(b => (
+                    <div key={b._id} className="glass-card-hover bg-white border border-brand-200 p-5 shadow-sm">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <p className="font-bold text-brand-900">#{b._id.slice(-8).toUpperCase()}</p>
+                          <p className="text-sm text-brand-700">👤 {b.userId?.name || "Unknown"} · {b.userId?.email || ""}</p>
+                          <p className="text-xs text-brand-500">{formatDate(b.createdAt)} · {b.items?.length} item(s)</p>
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {b.items?.map((item, i) => (
+                              <span key={i} className="rounded-md border border-brand-200 bg-brand-50 px-2 py-0.5 text-xs text-brand-700">
+                                {item.clothId?.title || "Item"} · Size {item.size}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-2">
+                          <span className="text-xl font-bold text-brand-900">{formatCurrency(b.totalPrice)}</span>
+                          <span className={`badge border text-xs ${STATUS_COLORS[b.status] || "bg-brand-50 text-brand-500"}`}>{b.status}</span>
+                          <div className="flex gap-2">
+                            {b.status === "pending" && (
+                              <button onClick={() => updateStatus(b._id, "confirmed")} className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-600 hover:bg-emerald-100 transition">
+                                <HiCheckCircle size={13} /> Confirm
+                              </button>
+                            )}
+                            {(b.status === "confirmed" || b.status === "pending") && (
+                              <button onClick={() => updateStatus(b._id, "returned")} className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100 transition">
+                                <HiCheck size={13} /> Returned
+                              </button>
+                            )}
+                            {b.status !== "cancelled" && b.status !== "returned" && (
+                              <button onClick={() => updateStatus(b._id, "cancelled")} className="flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 transition">
+                                <HiX size={13} /> Cancel
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ─── USERS ─── */}
+            {tab === "Users" && (
+              <div className="space-y-4">
+                <div className="relative">
+                  <HiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-500" size={16} />
+                  <input className="input-apple !pl-9" placeholder="Search by name or email…" value={userSearch} onChange={e => setUserSearch(e.target.value)} />
+                </div>
+
+                <div className="glass-card bg-white border border-brand-200 overflow-hidden p-0 shadow-sm">
+                  <div className="max-h-[600px] overflow-auto">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-brand-50 text-left border-b border-brand-200">
+                        <tr>
+                          {["User", "Email", "Phone", "Role", "Bookings", "Status", "Action"].map(h => (
+                            <th key={h} className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-brand-700">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredUsers.map((u, i) => (
+                          <tr key={u._id} className={`border-t border-brand-100 transition hover:bg-brand-50 ${i % 2 === 0 ? "bg-white" : "bg-brand-50/50"}`}>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-brand-500 text-sm font-bold text-white shadow-sm">
+                                  {u.name?.charAt(0).toUpperCase()}
+                                </div>
+                                <span className="font-medium text-brand-900">{u.name}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-brand-700">{u.email}</td>
+                            <td className="px-4 py-3 text-brand-700">{u.phone || "—"}</td>
+                            <td className="px-4 py-3">
+                              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${u.role === "admin" ? "border-brand-500 bg-brand-500 text-white" : "border-brand-200 bg-brand-50 text-brand-700"}`}>
+                                {u.role}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-center font-semibold text-brand-900">{u.bookingCount ?? 0}</td>
+                            <td className="px-4 py-3">
+                              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${u.isActive ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-red-200 bg-red-50 text-red-700"}`}>
+                                {u.isActive ? "Active" : "Inactive"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              {u.role !== "admin" && (
+                                <button onClick={() => toggleUser(u._id)}
+                                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${u.isActive ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100" : "border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"}`}>
+                                  {u.isActive ? <><HiBan size={13} /> Deactivate</> : <><HiCheck size={13} /> Activate</>}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {filteredUsers.length === 0 && <p className="py-10 text-center text-sm text-brand-500">No users found.</p>}
+                  </div>
+                </div>
+                <p className="text-xs text-brand-500">{filteredUsers.length} user(s) shown</p>
+              </div>
+            )}
+
+          </motion.div>
+        </AnimatePresence>
+      )}
     </section>
   );
 }
-
-export default AdminDashboardPage;
